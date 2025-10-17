@@ -45,6 +45,61 @@ This system implements the complete LLM Code Deployment workflow:
                        └──────────────────┘
 ```
 
+## 🛠️ Quick Start (PowerShell)
+
+Run these from the project root in Windows PowerShell:
+
+1) Create .env and fill values
+
+```powershell
+Copy-Item env.example .env
+# Edit .env and set:
+# GITHUB_TOKEN=...   (scopes: repo, workflow)
+# GITHUB_USERNAME=your_github_username
+# OPENAI_API_KEY=...
+# DATABASE_URL=sqlite:///./llm_deployment.db
+```
+
+2) Install dependencies
+
+```powershell
+pip install -r requirements.txt
+# If you plan to run evaluate.py dynamic checks:
+# playwright install
+```
+
+3) Initialize the database
+
+```powershell
+python scripts/init_db.py
+```
+
+4) Add your student secret
+
+```powershell
+@"timestamp,email,endpoint,secret
+2024-01-01T00:00:00Z,YOUREMAIL@iitm.ac.in,http://127.0.0.1:8000/api/build,YourSecret123
+"@ | Out-File -FilePath .\student_submission.csv -Encoding UTF8
+
+python scripts/setup_secrets.py --load-csv student_submission.csv
+python scripts/setup_secrets.py --list
+```
+
+5) Start the API
+
+```powershell
+python -c "import uvicorn; uvicorn.run('app.main:app', host='127.0.0.1', port=8000, reload=True)"
+# Open http://127.0.0.1:8000 and http://127.0.0.1:8000/docs
+```
+
+6) Trigger a build request
+
+```powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/build" -Method POST -ContentType "application/json" -Body ('{"email":"YOUREMAIL@iitm.ac.in","secret":"YourSecret123","task":"demo-task-001","round":"1","nonce":"' + [guid]::NewGuid().ToString() + '","brief":"Hello world app","checks":["Repo has MIT license"],"evaluation_url":"http://127.0.0.1:8000/evaluate","attachments":[]}')
+```
+
+If successful, you will see `{ "status": "accepted" }`. Watch the API console for GitHub repo creation and Pages deployment logs.
+
 ## 🛠️ Installation
 
 ### Prerequisites
