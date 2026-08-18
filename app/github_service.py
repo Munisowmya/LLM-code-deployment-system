@@ -141,31 +141,62 @@ class GitHubService:
     async def _enable_github_pages(self, repo: Repository):
         """Enable GitHub Pages for the repository"""
         # Enable GitHub Pages with GitHub Actions
-        pages_content = """name: Deploy to GitHub Pages
+        pages_content = f"""name: Deploy to GitHub Pages
 
 on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
 jobs:
   deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v3
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./
+          path: '.'
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
 """
         
         try:
+            # Create the workflow file
             repo.create_file(
                 path=".github/workflows/deploy.yml",
                 message="Add GitHub Pages deployment workflow",
                 content=pages_content,
                 branch="main"
             )
+            
+            # Enable GitHub Pages in repository settings
+            try:
+                # Enable GitHub Pages with GitHub Actions as source
+                repo.edit(
+                    has_pages=True,
+                    pages_build_type="workflow"
+                )
+                print(f"GitHub Pages enabled for {repo.html_url}")
+            except Exception as pages_error:
+                print(f"Warning: Could not enable GitHub Pages automatically: {pages_error}")
+                print("Please enable GitHub Pages manually in repository settings")
+                
         except Exception as e:
             # File might already exist, that's okay
             print(f"Warning: Could not create workflow file: {e}")
